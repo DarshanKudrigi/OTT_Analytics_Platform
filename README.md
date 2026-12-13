@@ -11,11 +11,11 @@ The **OTT Analytics Platform** is a decoupled, multi-streaming analytics solutio
 
 Originally an exploratory data analysis (EDA) pipeline, the platform is architected into a modular, production-ready system featuring:
 - **FastAPI REST API**: High-throughput statistical microservices with full OpenAPI/Swagger documentation, dynamic multi-attribute query engines, and streaming exports.
-- **Modern Next.js Frontend**: Responsive, accessible light-theme web UI with interactive charts, dynamic filter controls, active tag dismissals, and detailed title inspection.
+- **Modern Next.js Frontend**: Responsive web UI with light and dark themes, interactive charts, dynamic filter controls, active tag dismissals, and detailed title inspection.
 - **Robust Dataset Modeling & Ingestion**: Batch upload support for CSV and Excel files in standard 11-column format with O(1) duplicate detection, metadata normalization, and upload summaries.
 - **Reproducible Python Pipeline**: Standalone CLI analysis script and reproducible Jupyter notebook.
-- **Automated Test Suite**: 31 unit, integration, and API tests with 100% pass rate.
-- **Zero External Dependencies**: Operates 100% locally with no paid APIs, cloud services, or external databases required.
+- **Automated Test Suite**: Unit and API tests covering analytics, ingestion, cleaning, and platform filtering.
+- **No External Services Required**: Operates 100% locally with no paid APIs, cloud services, or external databases required.
 
 ---
 
@@ -41,14 +41,14 @@ Originally an exploratory data analysis (EDA) pipeline, the platform is architec
 - **Title Detail Modal**: Deep inspection of director, cast, synopsis, runtime, and platform metadata.
 
 ### 📥 Dataset Ingestion & Deduplication
-- **Multi-Format Ingestion**: Supports `.csv`, `.xlsx`, and `.xls` files.
+- **Multi-Format Ingestion**: Supports `.csv` and `.xlsx` files. Convert legacy `.xls` files to `.xlsx` or CSV before uploading; the current Excel reader uses `openpyxl`.
 - **Standard 11-Column Format**:
   `type, title, director, cast, country, date_added, release_year, rating, duration, listed_in, description`
-  *(Required: `type`, `title`, `release_year`; all other fields optional with intelligent defaults).*
+  *(Required: `type`, `title`, `release_year`; all other fields optional with defaults). An optional `platform` column identifies the streaming service.*
 - **Reliable Duplicate Detection**: Deduplication using normalized title, content type, release year, and country overlap (does not rely solely on `show_id`).
 - **Comprehensive Upload Summary**: Displays total rows in file, records imported, duplicates skipped, invalid rows skipped, and final total records.
 - **Official Ingestion Templates**: One-click download of pre-formatted CSV and Excel templates.
-- **One-Click Dataset Reset**: Safely revert to the clean baseline 8,807 records at any time.
+- **One-Click Dataset Reset**: Replace the active catalog with the 8,807-record baseline. This discards uploaded titles and other catalog changes; export any records you want to keep first.
 
 ### 📈 Deep Visual Analytics
 - **Content Type Ratio**: Donut chart with category breakdown.
@@ -58,12 +58,17 @@ Originally an exploratory data analysis (EDA) pipeline, the platform is architec
 - **Movie Duration Histogram**: Runtime frequency analysis isolating the 90–110m sweet spot.
 - **Maturity Ratings Breakdown**: Demographic skew analysis across content classifications.
 
+### Data Quality API
+- `GET /api/quality` reports column and row completeness, missing-value heatmap data, duplicate titles and rows, and invalid-data issues.
+- Inspect the response schema and try the endpoint in [Swagger UI](http://127.0.0.1:8000/docs).
+
 ---
 
 ## 3. Dataset Information
 
-- **Baseline Dataset**: `data/netflix_titles.csv` (8,807 rows × 12 columns)
-- **Baseline Backup**: `data/netflix_titles_baseline.csv`
+- **Active Dataset**: `data/netflix_titles.csv` (initially 8,807 records; uploads, additions, deletions, and resets persist here)
+- **Baseline Backup**: `data/netflix_titles_baseline.csv` (8,807 rows and 12 columns; missing `platform` values default to Netflix)
+- **Additional Dataset**: `data/netflix_titles_multi_platform.csv` (11,107 records; not automatically loaded)
 - **Supported Platforms**: Multi-platform catalog support including Netflix, Amazon Prime Video, and JioHotstar.
 - **Attributes**: `show_id`, `type`, `title`, `director`, `cast`, `country`, `date_added`, `release_year`, `rating`, `duration`, `listed_in`, `description`, `platform`.
 
@@ -81,6 +86,7 @@ Netflix-Analytics/
 │   │   │   ├── genres.py        # Genre distribution
 │   │   │   ├── ingestion.py     # Schema, templates, batch upload, reset
 │   │   │   ├── movies.py        # Movie analytics & runtime histograms
+│   │   │   ├── quality.py       # Data completeness, duplicates, and anomalies
 │   │   │   ├── ratings.py       # Maturity ratings distribution
 │   │   │   ├── search.py        # Multi-attribute search & dynamic filters
 │   │   │   ├── summary.py       # Executive KPI metrics
@@ -91,6 +97,7 @@ Netflix-Analytics/
 │   │   ├── services/            # Core business logic
 │   │   │   ├── analytics_service.py # Aggregations, bins, multi-filter search
 │   │   │   ├── data_cleaner.py      # Preprocessing & duration parsing
+│   │   │   ├── data_quality_service.py # Data quality reporting
 │   │   │   └── data_loader.py       # Ingestion, DuplicateIndex, templates
 │   │   ├── config.py            # Global settings & paths
 │   │   └── main.py              # FastAPI app & CORS middleware
@@ -115,7 +122,7 @@ Netflix-Analytics/
 ├── notebooks/
 │   └── netflix_data_analysis.ipynb # Reproducible Jupyter EDA notebook
 ├── outputs/                     # Generated PNG chart visualizations
-├── tests/                       # Pytest automated test suite (31 tests)
+├── tests/                       # Pytest automated test suite
 ├── docs/
 │   ├── API_DOCUMENTATION.md     # Full REST API specifications & schemas
 │   └── ARCHITECTURE.md          # System architecture breakdown
@@ -166,6 +173,18 @@ cd frontend
 npm install
 cd ..
 ```
+
+### Optional: Configure the API URL
+
+The frontend defaults to `http://127.0.0.1:8000/api`. If your backend uses another address or port, create `frontend/.env.local`:
+
+```dotenv
+NEXT_PUBLIC_API_URL=http://127.0.0.1:8001/api
+```
+
+Keep the `/api` suffix. Restart the frontend development server after changes; for production, set this value before `npm run build`.
+
+See the [deployment guide](DEPLOYMENT_GUIDE.md), [API documentation](docs/API_DOCUMENTATION.md), and [architecture notes](docs/ARCHITECTURE.md) for more details.
 
 ---
 
@@ -220,42 +239,9 @@ Run the full automated test suite covering API endpoints, data ingestion, dedupl
 pytest tests/ -v
 ```
 
-**Expected Result (31/31 Passed):**
-```
-tests/test_analytics_service.py::test_summary_kpis PASSED
-tests/test_analytics_service.py::test_movies_stats PASSED
-tests/test_analytics_service.py::test_tv_shows_stats PASSED
-tests/test_analytics_service.py::test_countries_stats PASSED
-tests/test_analytics_service.py::test_trends PASSED
-tests/test_analytics_service.py::test_search_and_pagination PASSED
-tests/test_api.py::test_health_endpoint PASSED
-tests/test_api.py::test_summary_endpoint PASSED
-tests/test_api.py::test_movies_endpoint PASSED
-tests/test_api.py::test_tvshows_endpoint PASSED
-tests/test_api.py::test_countries_endpoint PASSED
-tests/test_api.py::test_genres_endpoint PASSED
-tests/test_api.py::test_ratings_endpoint PASSED
-tests/test_api.py::test_trends_endpoint PASSED
-tests/test_api.py::test_search_endpoint PASSED
-tests/test_api.py::test_search_multi_filters PASSED
-tests/test_api.py::test_export_endpoint PASSED
-tests/test_api.py::test_create_and_delete_title_endpoint PASSED
-tests/test_api.py::test_ingestion_schema_endpoint PASSED
-tests/test_api.py::test_download_template_csv PASSED
-tests/test_api.py::test_download_template_excel PASSED
-tests/test_api.py::test_upload_scenario_a_duplicate_same_file PASSED
-tests/test_api.py::test_upload_scenario_b_partial_overlap PASSED
-tests/test_api.py::test_upload_scenario_c_new_and_invalid_records PASSED
-tests/test_api.py::test_upload_excel_format PASSED
-tests/test_api.py::test_reset_dataset_endpoint PASSED
-tests/test_data_cleaner.py::test_clean_data_handles_nulls PASSED
-tests/test_data_cleaner.py::test_eda_clean_subset PASSED
-tests/test_data_cleaner.py::test_duration_parsing PASSED
-tests/test_data_loader.py::test_data_loader_returns_dataframe PASSED
-tests/test_data_loader.py::test_required_columns_exist PASSED
+The suite currently defines 32 tests, including platform filtering. Use the pytest output to confirm results in your environment.
 
-============================= 31 passed in 7.98s =============================
-```
+**Dataset note:** Some API tests modify and reset the active CSV. Back up `data/netflix_titles.csv` before running the suite if you need to retain catalog changes.
 
 ---
 
@@ -300,8 +286,8 @@ Or execute the notebook headlessly in-place via CLI:
 | Issue | Cause | Solution |
 |---|---|---|
 | `FileNotFoundError: netflix_titles.csv` | Executed from non-standard directory | `DataLoader` has automated relative path resolution. Verify `data/netflix_titles.csv` exists. |
-| Port 8000 or 3000 already in use | Conflicting local process | Start with custom port: `uvicorn backend.app.main:app --port 8001` or `npm run dev -- -p 3001`. |
-| Uploaded titles not showing | Cache needs invalidation | Refresh Data Explorer page or click the **Reset Dataset** button in the upload modal. |
+| Port 8000 or 3000 already in use | Conflicting local process | Start with custom port: `python -m uvicorn backend.app.main:app --port 8001` from the repository root or `npm run dev -- -p 3001` from `frontend/`. Update `NEXT_PUBLIC_API_URL` if the backend port changes. |
+| Uploaded titles not showing | Active filters or stale page data | Check the upload summary, clear explorer filters, and refresh the page. Reset Dataset removes uploaded records. |
 | Duplicate records skipped | Record matches existing catalog title/year/country | Expected behavior: deduplication prevents inflated metrics. Check upload summary modal for skipped counts. |
 
 ---
