@@ -1,9 +1,11 @@
 "use client";
 
+import Image from "next/image";
 import { useState, useEffect, useCallback } from "react";
 import {
   Search,
   Download,
+  ExternalLink,
   Film,
   Tv,
   ChevronLeft,
@@ -21,6 +23,27 @@ import { searchTitles, TitleRecord, getExportUrl, deleteTitle, AvailableFilters 
 import { TitleDetailModal } from "@/components/TitleDetailModal";
 import { AddTitleModal } from "@/components/AddTitleModal";
 import { UploadDatasetModal } from "@/components/UploadDatasetModal";
+
+const streamingSites = [
+  {
+    name: "Netflix",
+    url: "https://www.netflix.com/",
+    logo: "/platforms/netflix.svg",
+    colors: "border-red-200 bg-red-50 text-red-800 hover:bg-red-100 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200 dark:hover:bg-red-950/80",
+  },
+  {
+    name: "Amazon Prime Video",
+    url: "https://www.primevideo.com/",
+    logo: "/platforms/prime-video.png",
+    colors: "border-blue-200 bg-blue-50 text-blue-800 hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-200 dark:hover:bg-blue-950/80",
+  },
+  {
+    name: "JioHotstar",
+    url: "https://www.jiohotstar.com/",
+    logo: "/platforms/jiohotstar.png",
+    colors: "border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200 dark:hover:bg-amber-950/80",
+  },
+];
 
 export default function ExplorerPage() {
   const [query, setQuery] = useState("");
@@ -243,6 +266,25 @@ export default function ExplorerPage() {
           </button>
         </div>
       )}
+
+      <nav aria-label="Streaming websites" className="flex flex-wrap gap-1.5 min-[320px]:flex-nowrap sm:gap-2">
+        {streamingSites.map(({ name, url, logo, colors }) => (
+          <a
+            key={name}
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl border px-2 py-1.5 text-xs font-semibold shadow-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 sm:gap-2 sm:px-3 ${colors}`}
+          >
+            <Image src={logo} alt="" width={16} height={16} className="h-4 w-4 shrink-0 rounded-sm object-contain" />
+            <span>
+              {name}
+              <span className="sr-only"> (opens in a new tab)</span>
+            </span>
+            <ExternalLink aria-hidden="true" className="hidden h-3 w-3 shrink-0 sm:block" />
+          </a>
+        ))}
+      </nav>
 
       {/* Filter Controls Panel */}
       <div className="p-5 rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900/50 backdrop-blur-md space-y-4 transition-colors duration-200">
